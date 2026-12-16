@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 
 import AlertBanner from '../../components/AlertBanner';
+import AuthShowcase from '../../components/AuthShowcase';
 import PasswordInput from '../../components/PasswordInput';
 import { useAuth } from '../../context/AuthContext';
 
 export default function RegisterPage() {
   const { isAuthenticated, isApproved, register, extractErrorMessage } = useAuth();
   const [formData, setFormData] = useState({
-    first_name: '',
-    last_name: '',
+    full_name: '',
     username: '',
     email: '',
     password: '',
@@ -18,6 +18,7 @@ export default function RegisterPage() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [registeredPending, setRegisteredPending] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   if (isAuthenticated && isApproved) {
@@ -32,11 +33,8 @@ export default function RegisterPage() {
 
   const validateForm = () => {
     const errors = {};
-    if (!formData.first_name.trim()) {
-      errors.first_name = 'First name is required.';
-    }
-    if (!formData.last_name.trim()) {
-      errors.last_name = 'Last name is required.';
+    if (!formData.full_name.trim()) {
+      errors.full_name = 'Full name is required.';
     }
     if (!formData.username.trim()) {
       errors.username = 'Username is required.';
@@ -65,6 +63,7 @@ export default function RegisterPage() {
     e.preventDefault();
     setSubmitError('');
     setSuccessMessage('');
+    setRegisteredPending(false);
 
     const errors = validateForm();
     if (Object.keys(errors).length > 0) {
@@ -75,20 +74,19 @@ export default function RegisterPage() {
     setSubmitting(true);
     try {
       const response = await register({
-        first_name: formData.first_name.trim(),
-        last_name: formData.last_name.trim(),
+        full_name: formData.full_name.trim(),
         username: formData.username.trim(),
         email: formData.email.trim(),
         password: formData.password,
         confirm_password: formData.confirm_password,
       });
+      setRegisteredPending(true);
       setSuccessMessage(
         response?.message ||
-          'Registration successful. Administrator approval is required before you can log in.'
+          'Registration successful. Your account is pending administrator approval and cannot be used to log in until approved.'
       );
       setFormData({
-        first_name: '',
-        last_name: '',
+        full_name: '',
         username: '',
         email: '',
         password: '',
@@ -102,170 +100,153 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="auth-split">
-      <aside className="auth-split__aside">
-        <div>
-          <span className="hero-eyebrow" style={{ marginBottom: '0.9rem' }}>
-            New Traveler Registration
-          </span>
-          <h2>Join AirBooking</h2>
-          <p>
-            Create your traveler profile to search Indian routes, reserve seats, and manage bookings
-            in My Trips.
-          </p>
+    <section className="auth-stage" aria-label="Traveler registration">
+      <div className="auth-card-split">
+        <AuthShowcase variant="register" />
 
-          <ul className="auth-checklist">
-            <li>
-              <span>1.</span>
-              <span>Submit your details — account starts in Pending status</span>
-            </li>
-            <li>
-              <span>2.</span>
-              <span>Simple 8+ character password — no complex symbol rules</span>
-            </li>
-            <li>
-              <span>3.</span>
-              <span>Administrator reviews and approves your account</span>
-            </li>
-          </ul>
-        </div>
-
-        <p style={{ fontSize: '0.84rem', opacity: 0.85 }}>
-          Already approved?{' '}
-          <Link to="/login" style={{ color: '#93c5fd', fontWeight: 700 }}>
-            Sign in here →
-          </Link>
-        </p>
-      </aside>
-
-      <div className="auth-split__body">
-        <h1 className="page-title" style={{ fontSize: '1.55rem' }}>
-          Create Traveler Account
-        </h1>
-        <p className="page-subtitle" style={{ marginBottom: '1.25rem' }}>
-          Administrator approval is required before first login.
-        </p>
-
-        <AlertBanner type="error" message={submitError} />
-        <AlertBanner type="success" message={successMessage} />
-
-        <form onSubmit={handleSubmit} noValidate>
-          <div className="name-row-2">
-            <div className="form-group">
-              <label className="form-label" htmlFor="register-first-name">
-                First Name
-              </label>
-              <input
-                id="register-first-name"
-                name="first_name"
-                type="text"
-                className="form-input"
-                placeholder="e.g. Aarav"
-                value={formData.first_name}
-                onChange={handleChange}
-                disabled={submitting}
-              />
-              {fieldErrors.first_name && (
-                <span className="field-error">{fieldErrors.first_name}</span>
-              )}
+        <div className="auth-form-panel">
+          <div className="auth-form-panel__inner">
+            <div className="auth-form-panel__header">
+              <h1 className="auth-form-panel__title">Create Your Account</h1>
+              <p className="auth-form-panel__subtitle">
+                Join AirBooking and start planning your next trip.
+              </p>
             </div>
 
-            <div className="form-group">
-              <label className="form-label" htmlFor="register-last-name">
-                Last Name
-              </label>
-              <input
-                id="register-last-name"
-                name="last_name"
-                type="text"
-                className="form-input"
-                placeholder="e.g. Sharma"
-                value={formData.last_name}
-                onChange={handleChange}
-                disabled={submitting}
-              />
-              {fieldErrors.last_name && (
-                <span className="field-error">{fieldErrors.last_name}</span>
-              )}
-            </div>
-          </div>
+            <AlertBanner type="error" message={submitError} />
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="register-username">
-              Username
-            </label>
-            <input
-              id="register-username"
-              name="username"
-              type="text"
-              className="form-input"
-              placeholder="Choose a username"
-              value={formData.username}
-              onChange={handleChange}
-              disabled={submitting}
-            />
-            {fieldErrors.username && <span className="field-error">{fieldErrors.username}</span>}
-          </div>
-
-          <div className="form-group">
-            <label className="form-label" htmlFor="register-email">
-              Email Address
-            </label>
-            <input
-              id="register-email"
-              name="email"
-              type="email"
-              className="form-input"
-              placeholder="you@example.com"
-              value={formData.email}
-              onChange={handleChange}
-              disabled={submitting}
-            />
-            {fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}
-          </div>
-
-          <div className="form-group">
-            <label className="form-label" htmlFor="register-password">
-              Password
-            </label>
-            <PasswordInput
-              id="register-password"
-              name="password"
-              placeholder="Minimum 8 characters"
-              value={formData.password}
-              onChange={handleChange}
-              disabled={submitting}
-              autoComplete="new-password"
-            />
-            <span className="muted" style={{ fontSize: '0.8rem' }}>
-              Minimum 8 characters. Avoid common or numeric-only passwords.
-            </span>
-            {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
-          </div>
-
-          <div className="form-group">
-            <label className="form-label" htmlFor="register-confirm-password">
-              Confirm Password
-            </label>
-            <PasswordInput
-              id="register-confirm-password"
-              name="confirm_password"
-              placeholder="Re-enter your password"
-              value={formData.confirm_password}
-              onChange={handleChange}
-              disabled={submitting}
-              autoComplete="new-password"
-            />
-            {fieldErrors.confirm_password && (
-              <span className="field-error">{fieldErrors.confirm_password}</span>
+            {registeredPending && successMessage && (
+              <div className="auth-pending-notice" role="status">
+                <div className="auth-pending-notice__title">Account Created — Pending Approval</div>
+                <p className="auth-pending-notice__text">{successMessage}</p>
+                <Link to="/login" className="btn btn-secondary btn-sm">
+                  Go to Sign In
+                </Link>
+              </div>
             )}
-          </div>
 
-          <button type="submit" className="btn btn-primary btn-full" disabled={submitting}>
-            {submitting ? 'Submitting Registration...' : 'Register'}
-          </button>
-        </form>
+            <form onSubmit={handleSubmit} noValidate>
+              <div className="auth-form-row-2">
+                <div className="form-group">
+                  <label className="form-label" htmlFor="register-full-name">
+                    Full Name
+                  </label>
+                  <input
+                    id="register-full-name"
+                    name="full_name"
+                    type="text"
+                    className={`form-input${fieldErrors.full_name ? ' form-input--error' : ''}`}
+                    placeholder="e.g. Aarav Sharma"
+                    value={formData.full_name}
+                    onChange={handleChange}
+                    disabled={submitting}
+                    autoComplete="name"
+                    aria-invalid={fieldErrors.full_name ? 'true' : undefined}
+                  />
+                  {fieldErrors.full_name && (
+                    <span className="field-error">{fieldErrors.full_name}</span>
+                  )}
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="register-username">
+                    Username
+                  </label>
+                  <input
+                    id="register-username"
+                    name="username"
+                    type="text"
+                    className={`form-input${fieldErrors.username ? ' form-input--error' : ''}`}
+                    placeholder="Choose a username"
+                    value={formData.username}
+                    onChange={handleChange}
+                    disabled={submitting}
+                    autoComplete="username"
+                    aria-invalid={fieldErrors.username ? 'true' : undefined}
+                  />
+                  {fieldErrors.username && (
+                    <span className="field-error">{fieldErrors.username}</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="register-email">
+                  Email Address
+                </label>
+                <input
+                  id="register-email"
+                  name="email"
+                  type="email"
+                  className={`form-input${fieldErrors.email ? ' form-input--error' : ''}`}
+                  placeholder="you@example.com"
+                  value={formData.email}
+                  onChange={handleChange}
+                  disabled={submitting}
+                  autoComplete="email"
+                  aria-invalid={fieldErrors.email ? 'true' : undefined}
+                />
+                {fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}
+              </div>
+
+              <div className="auth-form-row-2">
+                <div className="form-group">
+                  <label className="form-label" htmlFor="register-password">
+                    Password
+                  </label>
+                  <PasswordInput
+                    id="register-password"
+                    name="password"
+                    placeholder="Minimum 8 characters"
+                    value={formData.password}
+                    onChange={handleChange}
+                    disabled={submitting}
+                    autoComplete="new-password"
+                    hasError={Boolean(fieldErrors.password)}
+                  />
+                  {fieldErrors.password ? (
+                    <span className="field-error">{fieldErrors.password}</span>
+                  ) : (
+                    <span className="auth-field-hint">Use at least 8 characters.</span>
+                  )}
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="register-confirm-password">
+                    Confirm Password
+                  </label>
+                  <PasswordInput
+                    id="register-confirm-password"
+                    name="confirm_password"
+                    placeholder="Re-enter password"
+                    value={formData.confirm_password}
+                    onChange={handleChange}
+                    disabled={submitting}
+                    autoComplete="new-password"
+                    hasError={Boolean(fieldErrors.confirm_password)}
+                  />
+                  {fieldErrors.confirm_password && (
+                    <span className="field-error">{fieldErrors.confirm_password}</span>
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="btn auth-submit-btn btn-full"
+                disabled={submitting}
+              >
+                {submitting ? 'Creating Account...' : 'Register'}
+              </button>
+            </form>
+
+            <div className="auth-form-panel__footer">
+              <span>Already have an account?</span>{' '}
+              <Link to="/login">Sign in</Link>
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
+    </section>
   );
 }

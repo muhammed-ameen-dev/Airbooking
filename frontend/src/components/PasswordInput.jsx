@@ -8,6 +8,7 @@ export default function PasswordInput({
   placeholder = 'Minimum 8 characters',
   disabled = false,
   autoComplete,
+  hasError = false,
 }) {
   const [visible, setVisible] = useState(false);
 
@@ -17,12 +18,13 @@ export default function PasswordInput({
         id={id}
         name={name}
         type={visible ? 'text' : 'password'}
-        className="form-input password-field-input"
+        className={`form-input password-field-input${hasError ? ' form-input--error' : ''}`}
         placeholder={placeholder}
         value={value}
         onChange={onChange}
         disabled={disabled}
         autoComplete={autoComplete}
+        aria-invalid={hasError ? 'true' : undefined}
       />
       <button
         type="button"

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 
 import AlertBanner from '../../components/AlertBanner';
+import AuthShowcase from '../../components/AuthShowcase';
 import PasswordInput from '../../components/PasswordInput';
 import { useAuth } from '../../context/AuthContext';
 
@@ -16,6 +17,7 @@ export default function LoginPage() {
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const [errorMessage, setErrorMessage] = useState('');
   const [alertType, setAlertType] = useState('error');
   const [submitting, setSubmitting] = useState(false);
@@ -29,11 +31,20 @@ export default function LoginPage() {
     setErrorMessage('');
     setAlertType('error');
 
-    if (!identifier.trim() || !password) {
+    const errors = {};
+    if (!identifier.trim()) {
+      errors.identifier = 'Email or username is required.';
+    }
+    if (!password) {
+      errors.password = 'Password is required.';
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
       setErrorMessage('Please enter both your email or username and password.');
       return;
     }
 
+    setFieldErrors({});
     setSubmitting(true);
     try {
       await login({ identifier: identifier.trim(), password });
@@ -55,99 +66,83 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="auth-split">
-      <aside className="auth-split__aside auth-split__aside--traveler">
-        <div className="auth-aside__content">
-          <span className="hero-eyebrow auth-aside__eyebrow">Traveler Access</span>
-          <h2 className="auth-aside__title">Welcome back to AirBooking</h2>
-          <p className="auth-aside__subtitle">Your journey starts here.</p>
+    <section className="auth-stage" aria-label="Traveler sign in">
+      <div className="auth-card-split">
+        <AuthShowcase variant="login" />
 
-          <ul className="auth-benefits" aria-label="Traveler benefits">
-            <li>
-              <span className="auth-benefits__icon" aria-hidden="true">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              </span>
-              <span>Secure and easy sign-in</span>
-            </li>
-            <li>
-              <span className="auth-benefits__icon" aria-hidden="true">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              </span>
-              <span>Manage your flight bookings</span>
-            </li>
-            <li>
-              <span className="auth-benefits__icon" aria-hidden="true">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              </span>
-              <span>Track your trips and flight status</span>
-            </li>
-          </ul>
-        </div>
+        <div className="auth-form-panel">
+          <div className="auth-form-panel__inner">
+            <div className="auth-form-panel__header">
+              <h1 className="auth-form-panel__title">Welcome Back</h1>
+              <p className="auth-form-panel__subtitle">Sign in to continue your journey.</p>
+            </div>
 
-        <div className="auth-aside__footer">
-          <span>Staff member?</span>{' '}
-          <Link to="/admin/login">Sign in at the Admin Portal →</Link>
-        </div>
-      </aside>
+            {searchNotice && !errorMessage && <AlertBanner type="info" message={searchNotice} />}
+            <AlertBanner type={alertType} message={errorMessage} />
 
-      <div className="auth-split__body">
-        <h1 className="page-title" style={{ fontSize: '1.55rem' }}>
-          Traveler Sign In
-        </h1>
-        <p className="page-subtitle" style={{ marginBottom: '1.25rem' }}>
-          Enter your credentials below to continue.
-        </p>
+            <form onSubmit={handleSubmit} noValidate>
+              <div className="form-group">
+                <label className="form-label" htmlFor="login-identifier">
+                  Email or Username
+                </label>
+                <input
+                  id="login-identifier"
+                  name="identifier"
+                  type="text"
+                  className={`form-input${fieldErrors.identifier ? ' form-input--error' : ''}`}
+                  placeholder="Enter your email or username"
+                  value={identifier}
+                  onChange={(e) => {
+                    setIdentifier(e.target.value);
+                    setFieldErrors((prev) => ({ ...prev, identifier: '' }));
+                  }}
+                  disabled={submitting}
+                  autoComplete="username"
+                  aria-invalid={fieldErrors.identifier ? 'true' : undefined}
+                />
+                {fieldErrors.identifier && (
+                  <span className="field-error">{fieldErrors.identifier}</span>
+                )}
+              </div>
 
-        {searchNotice && !errorMessage && <AlertBanner type="info" message={searchNotice} />}
-        <AlertBanner type={alertType} message={errorMessage} />
+              <div className="form-group">
+                <label className="form-label" htmlFor="login-password">
+                  Password
+                </label>
+                <PasswordInput
+                  id="login-password"
+                  name="password"
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setFieldErrors((prev) => ({ ...prev, password: '' }));
+                  }}
+                  disabled={submitting}
+                  autoComplete="current-password"
+                  hasError={Boolean(fieldErrors.password)}
+                />
+                {fieldErrors.password && (
+                  <span className="field-error">{fieldErrors.password}</span>
+                )}
+              </div>
 
-        <form onSubmit={handleSubmit} noValidate>
-          <div className="form-group">
-            <label className="form-label" htmlFor="login-identifier">
-              Email or Username
-            </label>
-            <input
-              id="login-identifier"
-              name="identifier"
-              type="text"
-              className="form-input"
-              placeholder="Enter email or username"
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-              disabled={submitting}
-            />
+              <button
+                type="submit"
+                className="btn auth-submit-btn btn-full"
+                disabled={submitting}
+              >
+                {submitting ? 'Signing In...' : 'Login'}
+              </button>
+            </form>
+
+            <div className="auth-form-panel__footer">
+              <span>Don&apos;t have an account?</span>{' '}
+              <Link to="/register">Create an account</Link>
+            </div>
           </div>
-
-          <div className="form-group">
-            <label className="form-label" htmlFor="login-password">
-              Password
-            </label>
-            <PasswordInput
-              id="login-password"
-              name="password"
-              placeholder="Enter your password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={submitting}
-              autoComplete="current-password"
-            />
-          </div>
-
-          <button type="submit" className="btn btn-primary btn-full" disabled={submitting}>
-            {submitting ? 'Signing In...' : 'Login'}
-          </button>
-        </form>
-
-        <p className="muted" style={{ marginTop: '1.25rem', marginBottom: 0, textAlign: 'center' }}>
-          Need an account? <Link to="/register">Register here</Link>
-        </p>
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
