@@ -1,452 +1,230 @@
 # AirBooking — Full-Stack Flight Booking Platform
 
-AirBooking is a full-stack flight reservation and operations platform built with **Django REST Framework** and **React (Vite)** for the YUAI Soft Solutions Full Stack Developer assignment.
+AirBooking is a full-stack flight reservation and operations application built with **Django REST Framework** and **React (Vite)** for the **YUAI Soft Solutions Full Stack Developer** assignment.
 
 ---
 
-## Table of Contents
-1. [Project Overview](#project-overview)
-2. [Technologies Used](#technologies-used)
-3. [Key Features](#key-features)
-4. [Project Structure](#project-structure)
-5. [Environment Configuration](#environment-configuration)
-6. [Backend Installation & Migrations](#backend-installation--migrations)
-7. [Administrator Account Creation](#administrator-account-creation)
-8. [Celery & Redis Setup](#celery--redis-setup)
-9. [Frontend Installation](#frontend-installation)
-10. [Running the Complete Application](#running-the-complete-application)
-11. [API Documentation](#api-documentation)
-12. [Testing Instructions](#testing-instructions)
-13. [Documented Limitations & Engineering Notes](#documented-limitations--engineering-notes)
+## 1. Project Overview
+
+AirBooking separates the application into a **Traveler Portal** and an **Administrator Portal**, connected through a Django REST API with JWT (JSON Web Token) authentication:
+
+- **Travelers** register an account (`Pending` until approved), sign in, search flights, pick individual seats on a `3-3` aircraft map, complete simulated payment, view booking confirmation details, and manage reservations in **My Trips**.
+- **Administrators** review and approve or reject new registrations (sending an activation email on approval), create and manage flights, update flight statuses (`On-time`, `Delayed`, `Cancelled`), and monitor bookings.
 
 ---
 
-## Project Overview
+## 2. Tech Stack
 
-AirBooking provides separate traveler and administrator portals backed by a secure REST API:
-- **Travelers** register accounts (starting with `Pending` approval status), authenticate via JWT once approved, search available flights, inspect flight details and status, reserve seats with simulated payment, view booking confirmations with unique booking references, and manage their trips.
-- **Administrators** review pending user registrations (triggering an account activation email on approval), manage flight schedules and statuses (`On-time`, `Delayed`, `Cancelled`), and monitor platform bookings and revenue statistics.
+**Backend**
+- **Python & Django (`5.1`) + Django REST Framework (DRF)**: REST API server and business logic
+- **SQLite (`db.sqlite3`)**: Local relational database
+- **SimpleJWT**: Token-based authentication (`access` and `refresh` JWTs)
+- **`django-cors-headers`**: Allows requests from the local React/Vite frontend (CORS)
+- **Celery & Redis**: Background task queue and message broker for sending activation emails
+- **`python-dotenv` & `requests`**: Environment variable loading and external API requests
 
----
-
-## Technologies Used
-
-### Backend
-- **Python** (3.11)
-- **Django** (5.1)
-- **Django REST Framework** (3.16)
-- **SQLite** (built-in `db.sqlite3`)
-- **Django REST Framework SimpleJWT** (JWT authentication & token refresh)
-- **django-cors-headers** (CORS support for Vite frontend)
-- **Celery** (5.5) & **Redis** (5.3 client / broker)
-- **python-dotenv** (environment variable loading)
-- **requests** (external AirLabs / OpenSky HTTP client)
-
-### Frontend
-- **React** (18)
-- **JavaScript** (ES modules)
-- **Vite** (5)
-- **React Router** (`react-router-dom` 6)
-- **Axios** (with JWT Authorization & automatic token-refresh interceptors)
-- **CSS** (responsive Navy Blue & White design system in `src/styles/global.css`)
+**Frontend**
+- **React (`18`) & Vite (`5`)**: Component-based UI and fast development/build tooling
+- **JavaScript (ES modules) & CSS**: Application logic and responsive styling
+- **React Router**: Client-side page routing and protected user/admin routes
+- **Axios**: HTTP API client with automatic Bearer token headers and token refresh
 
 ---
 
-## Key Features
+## 3. Key Features
 
 ### Traveler Features
-- **Registration & Approval Gate**: Supports First Name, Last Name, Username, Email, and a user-friendly minimum 8-character password (blocks common and numeric-only passwords while allowing simple passwords without symbol/uppercase rules, with show/hide eye toggles on all password fields). New accounts receive `Pending` status and cannot log in until approved by an administrator (`Rejected` and `Pending` logins return clear `403` messages).
-- **JWT Authentication & Session Strategy**: Login by username or email issues SimpleJWT `access` and `refresh` tokens. Tokens are stored in browser `localStorage` (`client.js`) with an Axios single-flight `401` refresh interceptor and automatic session cleanup on logout or refresh failure (chosen for clean cross-origin `localhost:5173` ↔ `127.0.0.1:8000` local development compatibility while keeping token lifetimes bounded and re-verifying user approval on refresh).
-- **User Dashboard**: Account overview, quick flight search, recent My Trips preview, and upcoming available flights.
-- **Flight Search & Filtering**: Filter by departure airport, arrival airport, travel date (`YYYY-MM-DD`), minimum seats, and seat availability.
-- **Flight Details & Status**: Displays itinerary, seat counts, ticket price, and real-time flight status (or clearly labelled stored database status when external API keys are unconfigured).
-- **Interactive 3-3 Aircraft Seat Selection & Transactional Holds**:
-  - `FlightSeat` stores per-flight seats in a `3-3` cabin layout (`A, B, C | D, E, F`) with `Available`, `Reserved`, and `Occupied` states plus `Extra Legroom` surcharges (`Row 1` for flights with `>= 18` seats and `Row 12` for `>= 14` rows).
-  - Reserving seats (`POST /api/bookings/`) uses `transaction.atomic()` with SQLite `IMMEDIATE` locking to lock the flight and requested `FlightSeat` rows, verify passenger count, compute `total_amount` strictly on the server, and place a 10-minute `Pending` hold (`reserved_until`).
-- **Two-Step Simulated Payment & Auto-Expiry**:
-  - `POST /api/bookings/{id}/payment/` confirms `Paid` / `Confirmed` and permanently marks seats `Occupied`, or handles failed/expired holds by marking `payment_status='Failed'` and releasing seats back to `Available`.
-  - Generates a unique human-readable `booking_reference` (e.g., `AB-7K9M3P2Q`).
-- **My Trips**: Displays only the authenticated user's bookings with individual seat numbers, confirmation receipts, pending payment resumption, and cancellation with atomic seat restoration.
+- **Account Registration & Approval Gate**: New accounts receive `Pending` status and cannot sign in until an administrator approves them.
+- **JWT Authentication**: Sign in with username or email to receive JWT access and refresh tokens, with automatic token refresh in Axios.
+- **Flight Search & Filters**: Filter available flights by departure/arrival airport or city, travel date, airline, flight status, price, and minimum seats.
+- **Interactive 3-3 Seat Selection**: Choose specific seats (`A, B, C | D, E, F`) with Extra Legroom surcharges and atomic 10-minute seat holds enforced on the backend.
+- **Simulated Checkout & Confirmation**: Server-calculated total fares, simulated payment completion (`Paid` / `Confirmed`), unique booking references (`AB-...`), and seat release on expiry or cancellation.
+- **My Trips**: View personal booking history, seat assignments, flight status, receipts, and cancel bookings.
 
 ### Administrator Features
-- **Protected Admin Portal**: Separate admin layout and login guarded on both React routes (`AdminRoute`) and Django endpoints (`IsAdminStaffUser`).
-- **Dashboard Statistics**: Live database counts for registered users (total, pending, approved, rejected), total flights, bookings (confirmed/cancelled), and confirmed revenue.
-- **User Management**: Filter users by approval status (`Pending`, `All`, `Approved`, `Rejected`), approve registrations (dispatching activation email), or reject registrations. Self-approval is blocked.
-- **Flight Management**: Create flights, edit flight details, monitor `available_seats / total_seats`, delete unbooked flights, and update `flight_status` (`On-time`, `Delayed`, `Cancelled`).
-- **Booking Oversight**: Filter and search all platform booking records.
+- **Protected Admin Portal**: Staff-only login and role-protected routes (`/admin/*`) enforced by Django permissions (`IsAdminStaffUser`).
+- **Dashboard Statistics**: Live database counts for users, flights, confirmed/cancelled bookings, and confirmed revenue.
+- **User Approval Management**: Approve or reject pending registrations (with self-approval blocked) and send activation emails.
+- **Flight & Status Management**: Create, edit, and delete unbooked flights, and update flight status (`On-time`, `Delayed`, `Cancelled`).
+- **Booking Oversight**: Search and filter all platform bookings.
 
 ---
 
-## Project Structure
+## 4. Project Structure
 
 ```text
 AirBooking/
 ├── backend/
-│   ├── config/
-│   │   ├── __init__.py
-│   │   ├── asgi.py
-│   │   ├── celery.py
-│   │   ├── settings.py
-│   │   ├── urls.py
-│   │   └── wsgi.py
-│   ├── accounts/
-│   │   ├── migrations/
-│   │   ├── admin.py
-│   │   ├── admin_urls.py
-│   │   ├── models.py
-│   │   ├── permissions.py
-│   │   ├── serializers.py
-│   │   ├── tasks.py
-│   │   ├── tests.py
-│   │   ├── urls.py
-│   │   └── views.py
-│   ├── flights/
-│   │   ├── migrations/
-│   │   ├── admin.py
-│   │   ├── admin_urls.py
-│   │   ├── models.py
-│   │   ├── serializers.py
-│   │   ├── services.py
-│   │   ├── tests.py
-│   │   ├── urls.py
-│   │   └── views.py
-│   ├── bookings/
-│   │   ├── migrations/
-│   │   ├── admin.py
-│   │   ├── admin_urls.py
-│   │   ├── models.py
-│   │   ├── permissions.py
-│   │   ├── serializers.py
-│   │   ├── tests.py
-│   │   ├── urls.py
-│   │   └── views.py
+│   ├── config/          # Django settings, root URLs, Celery app
+│   ├── accounts/        # Custom User model, JWT auth, admin user management
+│   ├── flights/         # Flight & FlightSeat models, search, AirLabs/OpenSky client
+│   ├── bookings/        # Seat reservation, simulated payment, My Trips, admin bookings
 │   ├── manage.py
 │   ├── requirements.txt
 │   └── .env.example
 ├── frontend/
-│   ├── public/
-│   │   └── images/
-│   │       ├── dest-bengaluru.jpg
-│   │       ├── dest-delhi.jpg
-│   │       ├── dest-goa.jpg
-│   │       ├── dest-mumbai.jpg
-│   │       └── hero-plane.jpg
+│   ├── public/images/   # Local airline logos, cabin, destination, and hero assets
 │   ├── src/
-│   │   ├── api/
-│   │   │   ├── adminApi.js
-│   │   │   ├── authApi.js
-│   │   │   ├── bookingsApi.js
-│   │   │   ├── client.js
-│   │   │   └── flightsApi.js
-│   │   ├── components/
-│   │   │   ├── AdminLayout.jsx
-│   │   │   ├── AlertBanner.jsx
-│   │   │   ├── FlightCard.jsx
-│   │   │   ├── LoadingSpinner.jsx
-│   │   │   ├── PasswordInput.jsx
-│   │   │   ├── SiteFooter.jsx
-│   │   │   ├── StatusBadge.jsx
-│   │   │   ├── UserLayout.jsx
-│   │   │   └── formatters.js
-│   │   ├── context/
-│   │   │   └── AuthContext.jsx
-│   │   ├── pages/
-│   │   │   ├── user/
-│   │   │   │   ├── BookingConfirmationPage.jsx
-│   │   │   │   ├── BookingPaymentPage.jsx
-│   │   │   │   ├── FlightDetailsPage.jsx
-│   │   │   │   ├── FlightSearchPage.jsx
-│   │   │   │   ├── HomePage.jsx
-│   │   │   │   ├── LoginPage.jsx
-│   │   │   │   ├── MyTripsPage.jsx
-│   │   │   │   ├── RegisterPage.jsx
-│   │   │   │   ├── SeatSelectionPage.jsx
-│   │   │   │   └── UserDashboardPage.jsx
-│   │   │   └── admin/
-│   │   │       ├── AdminBookingsPage.jsx
-│   │   │       ├── AdminDashboardPage.jsx
-│   │   │       ├── AdminFlightsPage.jsx
-│   │   │       ├── AdminLoginPage.jsx
-│   │   │       └── AdminUsersPage.jsx
-│   │   ├── routes/
-│   │   │   ├── AdminRoute.jsx
-│   │   │   ├── AppRoutes.jsx
-│   │   │   └── ProtectedRoute.jsx
-│   │   ├── styles/
-│   │   │   └── global.css
+│   │   ├── api/         # Axios client and endpoint modules
+│   │   ├── components/  # Reusable UI components (layouts, FlightCard, AirlineLogo, etc.)
+│   │   ├── context/     # AuthContext for JWT session & user profile
+│   │   ├── pages/       # Traveler pages (pages/user/) & Admin pages (pages/admin/)
+│   │   ├── routes/      # AppRoutes, ProtectedRoute, AdminRoute
+│   │   ├── styles/      # Global responsive CSS
 │   │   ├── App.jsx
 │   │   └── main.jsx
-│   ├── .env.example
 │   ├── index.html
 │   ├── package.json
-│   └── vite.config.js
-├── .gitignore
-└── README.md
+│   ├── vite.config.js
+│   └── .env.example
+├── README.md
+└── .gitignore
 ```
 
 ---
 
-## Environment Configuration
+## 5. Installation & Setup
 
-### Backend (`backend/.env`)
-Copy `backend/.env.example` to `backend/.env` and customize as needed (never commit `.env`):
+### Prerequisites
+- Python `3.11+`
+- Node.js `18+` and `npm`
+- *(Optional)* Redis server on `127.0.0.1:6379` for running Celery asynchronously
 
-```env
-DJANGO_SECRET_KEY=replace-with-a-secure-random-secret-key
-DJANGO_DEBUG=True
-DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
-
-CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
-
-CELERY_BROKER_URL=redis://127.0.0.1:6379/0
-CELERY_RESULT_BACKEND=redis://127.0.0.1:6379/0
-
-EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
-DEFAULT_FROM_EMAIL=noreply@airbooking.local
-
-# Real-time flight status provider: 'airlabs' or 'opensky'
-FLIGHT_STATUS_PROVIDER=airlabs
-AIRLABS_API_KEY=
-OPENSKY_CLIENT_ID=
-OPENSKY_CLIENT_SECRET=
-```
-
-### Frontend (`frontend/.env`)
-Optionally copy `frontend/.env.example` to `frontend/.env`:
-
-```env
-VITE_API_BASE_URL=http://127.0.0.1:8000/api
-```
-
----
-
-## Backend Installation & Migrations
-
-From `AirBooking/backend`:
+### Backend Setup (`AirBooking/backend`)
 
 ```powershell
-# 1. Create and activate a virtual environment (Python 3.11+)
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+cd backend
 
-# 2. Install dependencies
+# 1. Create and activate virtual environment
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1        # macOS/Linux: source .venv/bin/activate
+
+# 2. Install Python dependencies
 pip install -r requirements.txt
 
-# 3. Apply database migrations (AUTH_USER_MODEL = 'accounts.User' is already configured)
-python manage.py migrate
+# 3. Copy environment template (edit values as needed)
+Copy-Item .env.example .env         # macOS/Linux: cp .env.example .env
 
-# 4. Verify Django system configuration
-python manage.py check
+# 4. Create SQLite database tables (migrations) and start the API server
+python manage.py migrate
+python manage.py runserver 127.0.0.1:8000
 ```
 
-*(On Linux/macOS, activate with `source .venv/bin/activate`.)*
+*(Optional — only if Redis is running locally)* Start a Celery worker in a separate terminal from `backend/`:
+```powershell
+celery -A config worker -l info --pool=solo
+```
+
+### Frontend Setup (`AirBooking/frontend`)
+
+```powershell
+cd frontend
+
+# 1. Install Node dependencies
+npm install
+
+# 2. (Optional) Copy frontend environment template
+Copy-Item .env.example .env         # macOS/Linux: cp .env.example .env
+
+# 3. Start Vite dev server
+npm run dev
+```
+
+- **Traveler Portal**: `http://localhost:5173`
+- **Admin Portal**: `http://localhost:5173/admin/login`
+- **Backend API Base**: `http://127.0.0.1:8000/api`
 
 ---
 
-## Administrator Account Creation
+## 6. Environment Variables
 
-No default administrator credentials are hardcoded. Create a local administrator account using Django's built-in CLI from `AirBooking/backend`:
+Actual `.env` files stay local and are excluded by `.gitignore`. Copy the example files before running:
+
+- **`backend/.env`** (from `backend/.env.example`):
+  - `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS` — Core Django settings
+  - `CORS_ALLOWED_ORIGINS` — Frontend URL allowed to access the API (`http://localhost:5173`)
+  - `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` — Redis connection URLs for background emails
+  - `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL` — Email delivery (prints to terminal in development via `console.EmailBackend`)
+  - `FLIGHT_STATUS_PROVIDER`, `AIRLABS_API_KEY`, `OPENSKY_CLIENT_ID`, `OPENSKY_CLIENT_SECRET` — Optional external flight status API keys
+- **`frontend/.env`** *(optional, from `frontend/.env.example`)*:
+  - `VITE_API_BASE_URL` — Backend API URL (defaults to `http://127.0.0.1:8000/api`)
+
+---
+
+## 7. Admin Setup
+
+No hardcoded administrator passwords are stored in source code. Create an admin account from `AirBooking/backend`:
 
 ```powershell
 python manage.py createsuperuser
 ```
 
-Follow the prompts to enter a username, email address, and password. Superusers are created with `is_staff=True`, `is_superuser=True`, and `approval_status='Approved'` so they can sign in at `/admin/login` (or Django Admin at `/admin/`).
+Superusers are automatically created with `is_staff=True`, `is_superuser=True`, and `approval_status='Approved'`, allowing immediate login at `http://localhost:5173/admin/login` or Django Admin (`http://127.0.0.1:8000/admin/`).
 
 ---
 
-## Celery & Redis Setup
+## 8. API Overview
 
-AirBooking uses Celery with Redis to send activation emails asynchronously when an administrator approves a user.
-
-1. Start a local Redis server on `127.0.0.1:6379`.
-2. Start a Celery worker from `AirBooking/backend`:
-   ```powershell
-   celery -A config worker -l info
-   ```
-   *(On Windows, add `--pool=solo`: `celery -A config worker -l info --pool=solo`.)*
-
-**Development Fallback**: If Redis is unavailable locally, `accounts.tasks.dispatch_activation_email` detects the unreachable broker in ~0.5s and executes `send_activation_email_task` synchronously in-process (writing to Django's configured `EMAIL_BACKEND`, which defaults to `console.EmailBackend`).
-
----
-
-## Frontend Installation
-
-From `AirBooking/frontend`:
-
-```powershell
-npm install
-```
-
----
-
-## Running the Complete Application
-
-1. **Terminal 1 — Backend API (`AirBooking/backend`)**:
-   ```powershell
-   .\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
-   ```
-2. **Terminal 2 — Celery Worker (optional, when Redis is running, `AirBooking/backend`)**:
-   ```powershell
-   .\.venv\Scripts\celery.exe -A config worker -l info --pool=solo
-   ```
-3. **Terminal 3 — Frontend (`AirBooking/frontend`)**:
-   ```powershell
-   npm run dev
-   ```
-4. Open `http://localhost:5173` for the traveler portal or `http://localhost:5173/admin/login` for the administrator portal.
-
----
-
-## API Documentation
-
-All protected endpoints require header:
-```http
-Authorization: Bearer <access_token>
-```
+Protected routes require `Authorization: Bearer <access_token>`.
 
 ### Authentication (`/api/auth/`)
-
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| `POST` | `/api/auth/register/` | Public | Register a new user (`Pending` status). |
-| `POST` | `/api/auth/login/` | Public | Log in with username/email + password (Approved users & staff only). |
-| `POST` | `/api/auth/token/refresh/` | Public | Refresh JWT access token (re-verifies user is active & approved). |
-| `GET` | `/api/auth/me/` | Approved User | Get current user profile. |
-
-**Example — Register (`POST /api/auth/register/`)**:
-```json
-{
-  "full_name": "Jane Doe",
-  "username": "janedoe",
-  "email": "jane@example.com",
-  "password": "StrongPassword123!",
-  "confirm_password": "StrongPassword123!"
-}
-```
-Response (`201 Created`):
-```json
-{
-  "message": "Registration successful. Your account is pending administrator approval and cannot be used to log in until approved.",
-  "user": {
-    "id": 2,
-    "username": "janedoe",
-    "first_name": "Jane",
-    "last_name": "Doe",
-    "full_name": "Jane Doe",
-    "email": "jane@example.com",
-    "approval_status": "Pending",
-    "is_staff": false,
-    "is_active": true,
-    "date_joined": "2026-12-16T10:00:00Z"
-  }
-}
-```
-
-**Example — Login (`POST /api/auth/login/`)**:
-```json
-{
-  "identifier": "janedoe",
-  "password": "StrongPassword123!"
-}
-```
-Response (`200 OK` when approved, `403 Forbidden` if `Pending` or `Rejected`, `401 Unauthorized` if invalid credentials):
-```json
-{
-  "refresh": "<jwt_refresh_token>",
-  "access": "<jwt_access_token>",
-  "user": { "id": 2, "username": "janedoe", "approval_status": "Approved", "is_staff": false }
-}
-```
-
----
+| `POST` | `/api/auth/register/` | Public | Register a new traveler (`Pending` status) |
+| `POST` | `/api/auth/login/` | Public | Sign in and obtain JWT tokens (Approved & Staff only) |
+| `POST` | `/api/auth/token/refresh/` | Public | Refresh access token while re-verifying approval status |
+| `GET` | `/api/auth/me/` | Approved User | Retrieve authenticated user profile |
 
 ### Flights (`/api/flights/`)
-
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| `GET` | `/api/flights/search/` | Approved User | Search flights (`departure`, `arrival`, `departure_airport`, `arrival_airport`, `departure_city`, `arrival_city`, `airline`, `travel_date`, `available_only`, `min_seats`, `flight_status`). |
-| `GET` | `/api/flights/{id}/` | Approved User | Retrieve flight details including `live_status` metadata. |
-| `GET` | `/api/flights/{id}/seats/` | Approved User | Retrieve `3-3` cabin seat map (`Available`, `Reserved`, `Occupied`, `Extra Legroom`), releasing any expired holds first. |
-| `GET` | `/api/flights/{id}/status/` | Approved User | Retrieve dedicated real-time AirLabs/OpenSky flight status with stored DB fallback. |
-
----
+| `GET` | `/api/flights/search/` | Approved User | Search/filter flights (`departure`, `arrival`, `travel_date`, `min_seats`, `airline`, `flight_status`, `available_only`) |
+| `GET` | `/api/flights/{id}/` | Approved User | Retrieve flight details |
+| `GET` | `/api/flights/{id}/seats/` | Approved User | Get `3-3` cabin seat map (`Available`, `Reserved`, `Occupied`) |
+| `GET` | `/api/flights/{id}/status/` | Approved User | Check external AirLabs/OpenSky flight status with stored DB fallback |
 
 ### Bookings (`/api/bookings/`)
-
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| `POST` | `/api/bookings/` | Approved User | Atomically reserve individual seats (`seat_ids` or `seat_numbers`) in `Pending` state with 10-minute hold (`201 Created`). |
-| `POST` | `/api/bookings/{id}/payment/` | Booking Owner | Complete or simulate failure of a `Pending` reservation (`Paid` / `Confirmed` on success, `Failed` + seat release on failure/expiry). |
-| `GET` | `/api/bookings/` | Approved User | List authenticated user's own bookings (My Trips). |
-| `GET` | `/api/bookings/{id}/` | Booking Owner | Retrieve a single booking (`403` if owned by another user). |
-| `POST` | `/api/bookings/{id}/cancel/` | Booking Owner | Cancel own `Confirmed` or `Pending` booking and atomically release seats back to `Available`. |
-
-**Example — Reserve Seats (`POST /api/bookings/`)**:
-```json
-{
-  "flight": 1,
-  "seat_numbers": ["1A", "2A"],
-  "number_of_seats": 2
-}
-```
-Response (`201 Created`):
-```json
-{
-  "message": "Seats reserved temporarily. Complete simulated payment before the hold expires to confirm your booking.",
-  "booking": {
-    "id": 1,
-    "booking_reference": "AB-7K9M3P2Q",
-    "number_of_seats": 2,
-    "selected_seats": ["1A", "2A"],
-    "total_amount": "5500.00",
-    "payment_status": "Pending",
-    "booking_status": "Pending",
-    "simulated_payment": true
-  }
-}
-```
-
----
+| `POST` | `/api/bookings/` | Approved User | Atomically reserve selected seats (`Pending` hold for 10 minutes) |
+| `POST` | `/api/bookings/{id}/payment/` | Booking Owner | Complete or fail simulated payment and update seat state |
+| `GET` | `/api/bookings/` | Approved User | List authenticated user's bookings (My Trips) |
+| `GET` | `/api/bookings/{id}/` | Booking Owner | Retrieve a single booking owned by the current user |
+| `POST` | `/api/bookings/{id}/cancel/` | Booking Owner | Cancel own booking and release seats back to `Available` |
 
 ### Administration (`/api/admin/`) *(Requires `is_staff=True`)*
-
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/api/admin/dashboard/` | Real database counts (`total_users`, `pending_users`, `approved_users`, `rejected_users`, `total_flights`, `total_bookings`, `confirmed_bookings`, `cancelled_bookings`, `total_revenue`). |
-| `GET` | `/api/admin/users/` | List all non-staff users (optional `?approval_status=`). |
-| `GET` | `/api/admin/users/pending/` | List `Pending` user registrations. |
-| `POST` | `/api/admin/users/{id}/approve/` | Approve user & dispatch activation email (blocks self-approval). |
-| `POST` | `/api/admin/users/{id}/reject/` | Reject user registration. |
-| `GET` | `/api/admin/flights/` | List all flights (supports `?search=` and `?flight_status=`). |
-| `POST` | `/api/admin/flights/` | Create a new flight. |
-| `GET` / `PUT` / `PATCH` / `DELETE` | `/api/admin/flights/{id}/` | Retrieve, update, or delete unbooked flight (`400` if bookings exist). |
-| `PUT` / `PATCH` | `/api/admin/flights/{id}/status/` | Update `flight_status` (`On-time`, `Delayed`, `Cancelled`). |
-| `GET` | `/api/admin/bookings/` | Monitor all bookings (supports `?booking_status=`, `?payment_status=`, `?search=`). |
+| `GET` | `/api/admin/dashboard/` | User, flight, booking, and revenue statistics |
+| `GET` | `/api/admin/users/` | List non-staff users (optional `?approval_status=`) |
+| `GET` | `/api/admin/users/pending/` | List `Pending` registrations |
+| `POST` | `/api/admin/users/{id}/approve/` | Approve user registration and trigger activation email |
+| `POST` | `/api/admin/users/{id}/reject/` | Reject user registration |
+| `GET` / `POST` | `/api/admin/flights/` | List or create flights (`?search=`, `?flight_status=`) |
+| `GET` / `PUT` / `PATCH` / `DELETE` | `/api/admin/flights/{id}/` | Retrieve, edit, or delete an unbooked flight |
+| `PUT` / `PATCH` | `/api/admin/flights/{id}/status/` | Update flight status (`On-time`, `Delayed`, `Cancelled`) |
+| `GET` | `/api/admin/bookings/` | List and filter all platform bookings |
 
 ---
 
-## Testing Instructions
+## 9. Testing
 
-### Backend Automated Test Suite
-From `AirBooking/backend`:
+### Backend Checks & Test Suite (`AirBooking/backend`)
 ```powershell
 .\.venv\Scripts\python.exe manage.py check
-.\.venv\Scripts\python.exe manage.py test accounts flights bookings -v 2
+.\.venv\Scripts\python.exe manage.py test
 ```
-Covers registration, password policy validation, pending/rejected login rejection, JWT auth & refresh, admin approval/rejection, self-approval protection, Celery eager & fallback email dispatch, flight search filters, `3-3` seat-map initialization, AirLabs integration & fallback, server-side seat & extra-legroom pricing, reservation expiry & failed-payment seat release, concurrent same-seat booking protection, booking ownership, seat restoration, and admin flight/booking permissions (`25` tests passing).
+Runs `25` automated tests across `accounts`, `flights`, and `bookings` (covering JWT auth, approval rules, search filters, seat locking, extra-legroom pricing, simulated payment, reservation expiry, and admin permissions).
 
-### Frontend Production Build
-From `AirBooking/frontend`:
+### Frontend Production Build (`AirBooking/frontend`)
 ```powershell
 npm run build
 ```
 
 ---
 
-## Documented Limitations & Engineering Notes
+## 10. Limitations
 
-1. **Redis / Celery Runtime**: Redis is not installed in the local development environment used during verification. `CELERY_TASK_ALWAYS_EAGER=True` and the synchronous `.apply()` fallback were verified, while live Redis broker queueing with a separate Celery worker was not executed locally.
-2. **External Live Flight Status APIs**: AirLabs (`/api/v9/flight`) returns live status (`is_live: true`) when `AIRLABS_API_KEY` is configured in `backend/.env` and an active flight record matches, and safely falls back to stored database status (`is_live: false`) when credentials are missing, rate-limited, or no live flight matches. Live OpenSky OAuth calls were not exercised against an external OpenSky account.
-3. **SQLite Concurrency Serialization**: Booking seat reservation uses `transaction.atomic()`, `select_for_update()`, an atomic conditional SQL `UPDATE`, SQLite `IMMEDIATE` transactions (`timeout=20`), and transient lock retries in `BookingListCreateView`, verified with simultaneous 2-thread booking contention tests in both Django's `TransactionTestCase` and live server requests.
-4. **Browser E2E Testing**: Full-stack workflows were verified end-to-end via live HTTP integration tests against running Django and Vite servers, plus `vite build`; automated browser DOM testing was not run locally because neither Chrome remote debugging nor Playwright was available.
+- **Simulated Payment**: Checkout uses a backend-validated simulated payment flow (`Paid` / `Failed`); no real payment gateway (Stripe, Razorpay, etc.) is integrated.
+- **Celery / Redis Fallback**: If a Redis broker is not running locally, activation email dispatch automatically falls back to synchronous execution using Django's configured `EMAIL_BACKEND` (`console.EmailBackend` by default).
+- **External Live Flight Status**: Real-time lookups via AirLabs or OpenSky require valid API credentials in `backend/.env` and matching active live flight records. When credentials are missing, rate-limited, or no live record exists, the application displays the flight status stored in the local database (`On-time`, `Delayed`, or `Cancelled`).
