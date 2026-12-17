@@ -1,7 +1,8 @@
 import axios from 'axios';
 
 export const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.DEV ? '/api' : 'http://127.0.0.1:8000/api');
 
 const ACCESS_TOKEN_KEY = 'airbooking_access_token';
 const REFRESH_TOKEN_KEY = 'airbooking_refresh_token';
@@ -46,6 +47,9 @@ export function registerUnauthorizedHandler(callback) {
 export function extractErrorMessage(error, fallback = 'An unexpected error occurred.') {
   const data = error?.response?.data;
   if (!data) {
+    if (error?.code === 'ERR_NETWORK' || error?.message === 'Network Error') {
+      return 'Unable to connect to the server. Please confirm the Django backend is running on port 8000.';
+    }
     return error?.message || fallback;
   }
   if (typeof data === 'string') {

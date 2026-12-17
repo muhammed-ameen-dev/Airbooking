@@ -1,6 +1,63 @@
 import { Link } from 'react-router-dom';
 
 function TravelIllustration({ variant }) {
+  if (variant === 'admin') {
+    return (
+      <svg
+        className="auth-illustration__svg"
+        viewBox="0 0 360 210"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        role="img"
+        aria-label="Flight operations control and schedule overview illustration"
+      >
+        <defs>
+          <linearGradient id="adminPanelGrad" x1="0" y1="0" x2="360" y2="210" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#2563EB" stopOpacity="0.3" />
+            <stop offset="100%" stopColor="#60A5FA" stopOpacity="0.06" />
+          </linearGradient>
+        </defs>
+
+        <rect x="8" y="8" width="344" height="194" rx="18" fill="url(#adminPanelGrad)" stroke="rgba(255,255,255,0.16)" />
+
+        {/* Radar / Route network grid */}
+        <circle cx="98" cy="112" r="56" stroke="rgba(147, 197, 253, 0.22)" strokeDasharray="4 5" />
+        <circle cx="98" cy="112" r="34" stroke="rgba(147, 197, 253, 0.32)" />
+        <circle cx="98" cy="112" r="5" fill="#60A5FA" />
+
+        <path d="M56 142C80 100 112 82 146 76" stroke="#93C5FD" strokeWidth="2" strokeLinecap="round" strokeDasharray="4 5" />
+        <circle cx="146" cy="76" r="4" fill="#FFFFFF" />
+
+        {/* Aircraft icon */}
+        <g transform="translate(86 80) rotate(-18)">
+          <path d="M2 12L26 8L37 3C41 2 44 4 42 7L32 12L38 19L33 20L24 15L13 17L9 23L6 22L8 15L2 14Z" fill="#FFFFFF" />
+        </g>
+
+        {/* Clean operations card */}
+        <g transform="translate(172 44)">
+          <rect width="154" height="122" rx="12" fill="rgba(16, 42, 80, 0.78)" stroke="rgba(191, 219, 254, 0.28)" />
+          <rect x="14" y="16" width="56" height="7" rx="3.5" fill="#93C5FD" fillOpacity="0.85" />
+          <rect x="116" y="15" width="24" height="10" rx="5" fill="#10B981" fillOpacity="0.28" />
+          <circle cx="128" cy="20" r="2.5" fill="#34D399" />
+
+          {/* Metric rows */}
+          <rect x="14" y="38" width="126" height="20" rx="6" fill="rgba(255,255,255,0.08)" />
+          <circle cx="26" cy="48" r="3.5" fill="#34D399" />
+          <rect x="36" y="45" width="58" height="6" rx="3" fill="#E2E8F0" fillOpacity="0.85" />
+          <rect x="110" y="45" width="20" height="6" rx="3" fill="#60A5FA" />
+
+          <rect x="14" y="66" width="126" height="20" rx="6" fill="rgba(255,255,255,0.08)" />
+          <circle cx="26" cy="76" r="3.5" fill="#60A5FA" />
+          <rect x="36" y="73" width="66" height="6" rx="3" fill="#E2E8F0" fillOpacity="0.85" />
+          <rect x="110" y="73" width="20" height="6" rx="3" fill="#93C5FD" />
+
+          <rect x="14" y="94" width="126" height="16" rx="6" fill="#2563EB" fillOpacity="0.65" />
+          <rect x="46" y="99" width="62" height="6" rx="3" fill="#FFFFFF" fillOpacity="0.9" />
+        </g>
+      </svg>
+    );
+  }
+
   if (variant === 'register') {
     return (
       <svg
@@ -191,6 +248,20 @@ const SHOWCASE_COPY = {
     footerLinkLabel: 'Sign in here →',
     footerLinkTo: '/login',
   },
+  admin: {
+    badge: 'ADMIN',
+    heading: 'Operations Control',
+    supporting:
+      'Centralized workspace for managing traveler approvals, flight schedules, and booking activity.',
+    benefits: [
+      'Review & approve traveler accounts',
+      'Manage flights & status updates',
+      'Monitor bookings & capacity',
+    ],
+    footerText: 'Looking to book a flight?',
+    footerLinkLabel: 'Traveler Sign In →',
+    footerLinkTo: '/login',
+  },
 };
 
 export default function AuthShowcase({ variant = 'login' }) {
@@ -206,6 +277,7 @@ export default function AuthShowcase({ variant = 'login' }) {
             </svg>
           </span>
           <span className="auth-brand__name">AirBooking</span>
+          {copy.badge && <span className="auth-brand__badge">{copy.badge}</span>}
         </div>
 
         <div className="auth-illustration">

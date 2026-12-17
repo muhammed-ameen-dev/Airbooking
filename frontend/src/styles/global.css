@@ -2452,6 +2452,47 @@ a:hover {
   color: #ffffff;
 }
 
+.auth-brand__badge {
+  background-color: rgba(37, 99, 235, 0.35);
+  border: 1px solid rgba(147, 197, 253, 0.45);
+  color: #dbeafe;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  text-transform: uppercase;
+}
+
+.auth-admin-pill {
+  display: inline-block;
+  margin-bottom: 0.55rem;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #2563eb;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0.2rem 0.62rem;
+  border-radius: 999px;
+}
+
+.admin-minimal-footer {
+  max-width: 1200px;
+  width: 100%;
+  margin: auto auto 0;
+  padding: 1.25rem 1.5rem 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  font-size: 0.82rem;
+  color: #718096;
+  border-top: 1px solid #e5eaf2;
+}
+
 .auth-illustration {
   margin-bottom: 1.35rem;
 }

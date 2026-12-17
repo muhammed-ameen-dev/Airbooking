@@ -83,7 +83,7 @@ export default function RegisterPage() {
       setRegisteredPending(true);
       setSuccessMessage(
         response?.message ||
-          'Registration successful. Your account is pending administrator approval and cannot be used to log in until approved.'
+        'Registration successful. Your account is pending administrator approval and cannot be used to log in until approved.'
       );
       setFormData({
         full_name: '',
@@ -136,7 +136,7 @@ export default function RegisterPage() {
                     name="full_name"
                     type="text"
                     className={`form-input${fieldErrors.full_name ? ' form-input--error' : ''}`}
-                    placeholder="e.g. Aarav Sharma"
+                    placeholder="e.g. Muhammed Ameen"
                     value={formData.full_name}
                     onChange={handleChange}
                     disabled={submitting}

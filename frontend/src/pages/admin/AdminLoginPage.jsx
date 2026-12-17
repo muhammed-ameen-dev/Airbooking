@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 
 import AlertBanner from '../../components/AlertBanner';
+import AuthShowcase from '../../components/AuthShowcase';
 import PasswordInput from '../../components/PasswordInput';
 import { useAuth } from '../../context/AuthContext';
 
@@ -13,6 +14,7 @@ export default function AdminLoginPage() {
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const [errorMessage, setErrorMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -24,18 +26,27 @@ export default function AdminLoginPage() {
     e.preventDefault();
     setErrorMessage('');
 
-    if (!identifier.trim() || !password) {
+    const errors = {};
+    if (!identifier.trim()) {
+      errors.identifier = 'Administrator username or email is required.';
+    }
+    if (!password) {
+      errors.password = 'Password is required.';
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
       setErrorMessage('Please enter your administrator username or email and password.');
       return;
     }
 
+    setFieldErrors({});
     setSubmitting(true);
     try {
       const loggedInUser = await login({ identifier: identifier.trim(), password });
       if (!loggedInUser?.is_staff) {
         logout();
         setErrorMessage(
-          'Access denied. Administrator (staff) privileges are required for the Admin Portal.'
+          'Access denied. Administrator privileges are required to access the Admin Portal.'
         );
         return;
       }
@@ -75,96 +86,91 @@ export default function AdminLoginPage() {
       </header>
 
       <main className="page-container">
-        <div className="auth-split">
-          <aside className="auth-split__aside">
-            <div>
-              <span className="hero-eyebrow" style={{ marginBottom: '0.9rem' }}>
-                Operations Console
-              </span>
-              <h2>AirBooking Administration</h2>
-              <p>
-                Authorized staff portal for approving traveler accounts, managing flight inventory
-                and live statuses, and monitoring bookings.
-              </p>
+        <section className="auth-stage" aria-label="Administrator sign in">
+          <div className="auth-card-split">
+            <AuthShowcase variant="admin" />
 
-              <ul className="auth-checklist">
-                <li>
-                  <span>✓</span>
-                  <span>Strict Django staff permission enforcement on every admin API</span>
-                </li>
-                <li>
-                  <span>✓</span>
-                  <span>Approve or reject registrations with activation email dispatch</span>
-                </li>
-                <li>
-                  <span>✓</span>
-                  <span>Real-time database counts, flight schedules, and booking revenue</span>
-                </li>
-              </ul>
+            <div className="auth-form-panel">
+              <div className="auth-form-panel__inner">
+                <div className="auth-form-panel__header">
+                  <span className="auth-admin-pill">Staff Access</span>
+                  <h1 className="auth-form-panel__title">Administrator Sign In</h1>
+                  <p className="auth-form-panel__subtitle">
+                    Sign in with your authorized administrator credentials.
+                  </p>
+                </div>
+
+                <AlertBanner type="error" message={errorMessage} />
+
+                <form onSubmit={handleSubmit} noValidate>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="admin-identifier">
+                      Username or Email
+                    </label>
+                    <input
+                      id="admin-identifier"
+                      name="identifier"
+                      type="text"
+                      className={`form-input${fieldErrors.identifier ? ' form-input--error' : ''}`}
+                      placeholder="Enter admin username or email"
+                      value={identifier}
+                      onChange={(e) => {
+                        setIdentifier(e.target.value);
+                        setFieldErrors((prev) => ({ ...prev, identifier: '' }));
+                      }}
+                      disabled={submitting}
+                      autoComplete="username"
+                      aria-invalid={fieldErrors.identifier ? 'true' : undefined}
+                    />
+                    {fieldErrors.identifier && (
+                      <span className="field-error">{fieldErrors.identifier}</span>
+                    )}
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="admin-password">
+                      Password
+                    </label>
+                    <PasswordInput
+                      id="admin-password"
+                      name="password"
+                      placeholder="Enter your password"
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setFieldErrors((prev) => ({ ...prev, password: '' }));
+                      }}
+                      disabled={submitting}
+                      autoComplete="current-password"
+                      hasError={Boolean(fieldErrors.password)}
+                    />
+                    {fieldErrors.password && (
+                      <span className="field-error">{fieldErrors.password}</span>
+                    )}
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="btn auth-submit-btn btn-full"
+                    disabled={submitting}
+                  >
+                    {submitting ? 'Verifying Credentials...' : 'Sign In to Admin Portal'}
+                  </button>
+                </form>
+
+                <div className="auth-form-panel__footer">
+                  <span>Need the traveler site?</span>{' '}
+                  <Link to="/">Return to AirBooking Home</Link>
+                </div>
+              </div>
             </div>
-
-            <p style={{ fontSize: '0.84rem', opacity: 0.8 }}>
-              Looking to book a flight?{' '}
-              <Link to="/login" style={{ color: '#93c5fd', fontWeight: 600 }}>
-                Traveler Sign In →
-              </Link>
-            </p>
-          </aside>
-
-          <div className="auth-split__body">
-            <h1 className="page-title" style={{ fontSize: '1.55rem' }}>
-              Administrator Sign In
-            </h1>
-            <p className="page-subtitle" style={{ marginBottom: '1.25rem' }}>
-              Staff credentials required. Non-staff accounts are rejected.
-            </p>
-
-            <AlertBanner type="error" message={errorMessage} />
-
-            <form onSubmit={handleSubmit} noValidate>
-              <div className="form-group">
-                <label className="form-label" htmlFor="admin-identifier">
-                  Admin Username or Email
-                </label>
-                <input
-                  id="admin-identifier"
-                  type="text"
-                  className="form-input"
-                  placeholder="Enter admin username or email"
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                  disabled={submitting}
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label" htmlFor="admin-password">
-                  Password
-                </label>
-                <PasswordInput
-                  id="admin-password"
-                  name="password"
-                  placeholder="Enter password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  disabled={submitting}
-                  autoComplete="current-password"
-                />
-              </div>
-
-              <button type="submit" className="btn btn-primary btn-full" disabled={submitting}>
-                {submitting ? 'Verifying Credentials...' : 'Sign In to Admin Portal'}
-              </button>
-            </form>
           </div>
-        </div>
+        </section>
       </main>
 
-      <footer className="ref-footer">
-        <div className="ref-footer__bottom" style={{ paddingTop: 0 }}>
-          <span>AirBooking Administrator Console</span>
-          <span>Authorized Staff Access Only</span>
-        </div>
+      <footer className="admin-minimal-footer">
+        <span>&copy; 2026 AirBooking Administrator Portal</span>
+        <span>Authorized Staff Only</span>
       </footer>
     </div>
   );
